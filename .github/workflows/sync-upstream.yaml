@@ -34,7 +34,7 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
-          git remote add upstream "$GITHUB_SERVER_URL/chen08209/FlClash.git"
+          git remote add upstream "$GITHUB_SERVER_URL/concord-net/FlClash.git"
           for remote in upstream origin; do
             git fetch --quiet --no-tags --no-recurse-submodules "$remote" "+refs/heads/*:refs/remotes/$remote/*"
           done
@@ -78,9 +78,8 @@ jobs:
 
           fork_heads = branches('origin')
           upstream_heads = branches('upstream')
-          missing = [branch for branch in target_branches if branch not in upstream_heads]
-          if missing:
-              raise SystemExit(f'Missing upstream branches: {", ".join(missing)}')
+          if 'main' not in upstream_heads:
+              raise SystemExit('Missing required upstream branch: main')
           workflow_entry = git('ls-tree', fork_heads['main'], '--', workflow).decode().strip()
           if not workflow_entry:
               raise SystemExit('The fork main branch is missing its sync workflow')
@@ -89,7 +88,11 @@ jobs:
           failed = False
           for branch in target_branches:
               try:
-                  result = sync(branch, upstream_heads[branch], fork_heads.get(branch))
+                  if branch not in upstream_heads:
+                      result = 'Skipped: upstream branch is missing; fork branch left unchanged'
+                      print(f'::warning::Skipping missing upstream branch: {branch}', flush=True)
+                  else:
+                      result = sync(branch, upstream_heads[branch], fork_heads.get(branch))
               except subprocess.CalledProcessError as error:
                   result = f'Failed: {error}'
                   failed = True
